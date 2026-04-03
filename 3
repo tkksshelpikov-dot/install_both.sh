@@ -1,0 +1,70 @@
+#!/bin/bash
+set -e
+
+# -----------------------------
+# Shadowsocks-2022
+# -----------------------------
+apt update -y
+apt install -y shadowsocks-libev
+
+cat > /etc/shadowsocks-libev/config.json <<EOF
+{
+  "server":["0.0.0.0"],
+  "mode":"tcp_and_udp",
+  "server_port":8443,
+  "password":"CHANGE_THIS_PASSWORD",
+  "timeout":300,
+  "method":"chacha20-ietf-poly1305"
+}
+EOF
+
+systemctl restart shadowsocks-libev
+systemctl enable shadowsocks-libev
+
+echo "✅ Shadowsocks-2022 installed on port 8443"
+
+# -----------------------------
+# XRay + REALITY
+# -----------------------------
+wget -q https://github.com/XTLS/Xray-install/raw/main/install-release.sh -O /tmp/xray_install.sh
+bash /tmp/xray_install.sh install
+
+UUID=$(xray uuid)
+
+cat > /usr/local/etc/xray/config.json <<EOF
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [{
+    "listen": "0.0.0.0",
+    "port": 4433,
+    "protocol": "vless",
+    "settings": {
+      "clients": [{
+          "id": "$UUID",
+          "flow": "xtls-rprx-vision"
+      }],
+      "decryption": "none"
+    },
+    "streamSettings": {
+      "network": "tcp",
+      "security": "reality",
+      "realitySettings": {
+        "dest": "www.microsoft.com:443",
+        "xver": 0
+      }
+    }
+  }],
+  "outbounds": [{
+    "protocol": "freedom",
+    "settings": {}
+  }]
+}
+EOF
+
+systemctl restart xray
+systemctl enable xray
+
+echo "✅ XRay REALITY installed on port 4433"
+echo "🔑 XRay UUID: $UUID"
+
+echo "Done! Shadowsocks on 8443; XRay REALITY on 4433"
